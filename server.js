@@ -38,6 +38,10 @@ const pool = mysql.createPool({
 // helper: require login middleware
 function requireLogin(req, res, next) {
   if (req.session && req.session.userId) return next();
+  // If request expects JSON, send 401. For normal browser navigation redirect.
+  if (req.headers.accept && req.headers.accept.indexOf('application/json') !== -1) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
   return res.status(401).redirect('/index.html'); // redirect to login
 }
 
@@ -96,9 +100,32 @@ app.post('/api/logout', (req, res) => {
 // Protected endpoint example
 app.get('/api/profile', requireLogin, async (req, res) => {
   const userId = req.session.userId;
-  const [rows] = await pool.execute('SELECT id, username, created_at FROM users WHERE id = ?', [userId]);
-  if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
-  res.json({ user: rows[0] });
+  try {
+    const [rows] = await pool.execute('SELECT id, username, created_at FROM users WHERE id = ?', [userId]);
+    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Simple API for gym equipment/offers (so gym.html can fetch server-driven data)
+app.get('/api/gym', (req, res) => {
+  const equipment = [
+    { id: 1, name: 'Treadmill', desc: 'High-end cardio machine, incl. incline', qty: 6 },
+    { id: 2, name: 'Elliptical', desc: 'Low-impact cardio', qty: 4 },
+    { id: 3, name: 'Squat Rack', desc: 'Commercial rack with safety', qty: 3 },
+    { id: 4, name: 'Bench Press', desc: 'Flat + adjustable benches', qty: 4 },
+    { id: 5, name: 'Dumbbell Set', desc: '2.5kg — 40kg pair set', qty: 2 }
+  ];
+
+  const offers = [
+    { id: 'A1', title: 'New Member 20% Off', details: 'Valid first 3 months' },
+    { id: 'A2', title: 'Bring a Friend', details: 'Free guest pass on Saturdays' }
+  ];
+
+  res.json({ equipment, offers });
 });
 
 // catch-all: serve dashboard if logged in, otherwise redirect to login

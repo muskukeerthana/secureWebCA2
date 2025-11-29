@@ -1,0 +1,45 @@
+
+<script>
+function escapeHtml(str){
+  return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+async function fetchEquipment() {
+  try {
+    const res = await fetch('/api/equipment'); // public GET
+    if (!res.ok) { console.error('Failed to fetch equipment'); return; }
+    const equipment = await res.json();
+    renderEquipment(equipment);
+  } catch (err) {
+    console.error('Error fetching equipment', err);
+  }
+}
+
+function renderEquipment(equipment) {
+  const el = document.getElementById('equipment-list');
+  el.innerHTML = '';
+  equipment.forEach(eq => {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `<h3>${escapeHtml(eq.name)}</h3><p>${escapeHtml(eq.description || '')}</p><p><strong>Available:</strong> ${eq.qty ?? 0}</p>`;
+    el.appendChild(card);
+  });
+}
+
+function renderOffers() {
+  const offers = [
+    { id: 'A1', title: 'New Member 20% Off', details: 'Valid first 3 months' },
+    { id: 'A2', title: 'Bring a Friend', details: 'Free guest pass on Saturdays' }
+  ];
+  const el = document.getElementById('offers');
+  offers.forEach(o => {
+    const div = document.createElement('div');
+    div.className = 'offer-card';
+    div.innerHTML = `<h3>${escapeHtml(o.title)}</h3><p>${escapeHtml(o.details)}</p>`;
+    el.appendChild(div);
+  });
+}
+
+fetchEquipment();
+renderOffers();
+</script>

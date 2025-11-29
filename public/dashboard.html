@@ -1,41 +1,22 @@
+<script>
+async function loadProfile() {
+  try {
+    const res = await fetch('/api/profile', { credentials: 'include' });
+    if (!res.ok) { window.location = '/index.html'; return; }
+    const data = await res.json();
+    document.getElementById('welcome').textContent = 'Hello, ' + (data.user?.username || 'user');
+  } catch (err) {
+    console.error(err);
+    window.location = '/index.html';
+  }
+}
 
-<!-- public/dashboard.html -->
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>Dashboard</title>
-  <link rel="stylesheet" href="/styles.css" />
-</head>
-<body>
-  <div class="container">
-    <h1>Dashboard</h1>
-    <p id="welcome">Loading...</p>
-    <button id="logoutBtn">Logout</button>
-  </div>
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  try {
+    await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+  } catch (e) { console.warn(e); }
+  window.location = '/index.html';
+});
 
-  <script>
-    async function loadProfile() {
-      try {
-        const res = await fetch('/api/profile');
-        if (!res.ok) {
-          window.location = '/index.html';
-          return;
-        }
-        const data = await res.json();
-        document.getElementById('welcome').textContent = 'Hello, ' + data.user.username;
-      } catch (err) {
-        console.error(err);
-        window.location = '/index.html';
-      }
-    }
-
-    document.getElementById('logoutBtn').addEventListener('click', async () => {
-      await fetch('/api/logout', { method: 'POST' });
-      window.location = '/index.html';
-    });
-
-    loadProfile();
-  </script>
-</body>
-</html>
+loadProfile();
+</script>

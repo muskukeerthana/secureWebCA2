@@ -1,0 +1,25 @@
+
+<script>
+document.getElementById('contactForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const body = Object.fromEntries(form.entries());
+  try {
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(body)
+    });
+    if (res.ok) {
+      document.getElementById('status').textContent = 'Message sent — thank you!';
+      e.target.reset();
+    } else {
+      document.getElementById('status').textContent = 'Failed to send message.';
+    }
+  } catch (err) {
+    console.error(err);
+    document.getElementById('status').textContent = 'Error sending message.';
+  }
+});
+</script>
