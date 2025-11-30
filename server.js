@@ -1,139 +1,304 @@
-// server.js
+// server.js (improved, copy-paste ready)
 require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2/promise');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcryptjs'); // pure-js, avoids native build issues
 const session = require('express-session');
+const MySQLStore = require('express-mysql-session')(session);
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const cors = require('cors');
+const { body, param, validationResult } = require('express-validator');
 const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = parseInt(process.env.PORT || '3000', 10);
 
-// parse JSON and urlencoded form
+// --- Basic startup logs (helps debugging .env issues) ---
+console.log('Starting server...');
+console.log('NODE_ENV=', process.env.NODE_ENV || 'not set', 'PORT=', PORT);
+console.log('DB_HOST=', process.env.DB_HOST, 'DB_NAME=', process.env.DB_NAME, 'DB_USER=', process.env.DB_USER ? process.env.DB_USER.replace(/./g, '*') : undefined);
+
+// --- Security & parsing ---
+app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// session (for demo; in production use a store like redis)
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'change_this_secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 1000 * 60 * 60 } // 1 hour
-}));
+// Allow same-origin requests by default. If frontend served separately change origin.
+app.use(cors({ origin: false, credentials: true }));
 
-// serve static files from /public
-app.use(express.static(path.join(__dirname, 'public')));
+// Rate limiting for API endpoints
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 120, // 120 requests per minute per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/', apiLimiter);
 
-// create MySQL pool
-const pool = mysql.createPool({
+// --- MySQL pool ---
+const poolConfig = {
   host: process.env.DB_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT || '3306', 10),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASS || '',
   database: process.env.DB_NAME || 'my_webapp',
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0
-});
+};
 
-// helper: require login middleware
-function requireLogin(req, res, next) {
-  if (req.session && req.session.userId) return next();
-  // If request expects JSON, send 401. For normal browser navigation redirect.
-  if (req.headers.accept && req.headers.accept.indexOf('application/json') !== -1) {
-    return res.status(401).json({ error: 'Unauthorized' });
+let pool;
+(async () => {
+  try {
+    pool = mysql.createPool(poolConfig);
+    // test connection
+    const conn = await pool.getConnection();
+    await conn.ping();
+    conn.release();
+    console.log('MySQL pool created and reachable.');
+  } catch (err) {
+    console.error('ERROR connecting to MySQL:', err.message || err);
+    process.exit(1); // stop — DB is required
   }
-  return res.status(401).redirect('/index.html'); // redirect to login
+})();
+
+// --- Session store (MySQL) ---
+const sessionStore = new MySQLStore(poolConfig); // uses same connection options
+app.use(session({
+  key: 'sid',
+  secret: process.env.SESSION_SECRET || 'change_this_secret',
+  store: sessionStore,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: false, // set true when using HTTPS in production
+    sameSite: 'lax',
+    maxAge: 1000 * 60 * 60 * 2 // 2 hours
+  }
+}));
+
+// --- Helpers ---
+function handleValidationErrors(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: 'Invalid input', details: errors.array() });
+  }
+  return null;
 }
 
-// Register endpoint
-app.post('/api/register', async (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) return res.status(400).json({ error: 'Missing username/password' });
+function requireAuth(req, res, next) {
+  if (req.session && req.session.userId) return next();
+  return res.status(401).json({ error: 'unauthenticated' });
+}
+function requireAdmin(req, res, next) {
+  if (req.session && req.session.role === 'ROLE_ADMIN') return next();
+  return res.status(403).json({ error: 'forbidden' });
+}
 
-  try {
-    const hashed = await bcrypt.hash(password, 10);
-    const [result] = await pool.execute(
-      'INSERT INTO users (username, password_hash) VALUES (?, ?)',
-      [username, hashed]
-    );
-    return res.json({ success: true, userId: result.insertId });
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(400).json({ error: 'Username already exists' });
+// --- Auth endpoints ---
+
+// Register
+app.post('/api/register',
+  body('username').trim().isLength({ min: 3, max: 50 }).escape(),
+  body('password').isLength({ min: 8 }),
+  async (req, res) => {
+    if (handleValidationErrors(req, res)) return;
+    const { username, password } = req.body;
+    try {
+      // check exists
+      const conn = await pool.getConnection();
+      try {
+        const [rows] = await conn.execute('SELECT id FROM users WHERE username = ?', [username]);
+        if (rows.length) {
+          return res.status(400).json({ error: 'Username already taken' });
+        }
+        // bcryptjs synchronous hash (safe for this demo). Use async variant in heavy-load apps.
+        const hash = bcrypt.hashSync(password, 12);
+        const [result] = await conn.execute('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)', [username, hash, 'ROLE_USER']);
+        return res.status(201).json({ ok: true, userId: result.insertId });
+      } finally { conn.release(); }
+    } catch (err) {
+      console.error('Register error:', err);
+      return res.status(500).json({ error: 'server_error' });
     }
-    console.error(err);
-    return res.status(500).json({ error: 'Server error' });
-  }
-});
+  });
 
-// Login endpoint
-app.post('/api/login', async (req, res) => {
-  const { username, password } = req.body;
-  if (!username || !password) return res.status(400).json({ error: 'Missing username/password' });
+// Login
+app.post('/api/login',
+  body('username').trim().isLength({ min: 1 }).escape(),
+  body('password').exists(),
+  async (req, res) => {
+    if (handleValidationErrors(req, res)) return;
+    const { username, password } = req.body;
+    try {
+      const conn = await pool.getConnection();
+      try {
+        const [rows] = await conn.execute('SELECT id, password_hash, role FROM users WHERE username = ?', [username]);
+        if (!rows.length) return res.status(401).json({ error: 'Invalid credentials' });
+        const user = rows[0];
+        // compare using bcryptjs sync
+        const ok = bcrypt.compareSync(password, user.password_hash);
+        if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
 
-  try {
-    const [rows] = await pool.execute('SELECT id, password_hash FROM users WHERE username = ?', [username]);
-    if (rows.length === 0) return res.status(400).json({ error: 'Invalid credentials' });
-
-    const user = rows[0];
-    const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) return res.status(400).json({ error: 'Invalid credentials' });
-
-    // set session
-    req.session.userId = user.id;
-    req.session.username = username;
-    return res.json({ success: true });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: 'Server error' });
-  }
-});
+        // minimal session storage
+        req.session.userId = user.id;
+        req.session.username = username;
+        req.session.role = user.role;
+        return res.json({ ok: true });
+      } finally { conn.release(); }
+    } catch (err) {
+      console.error('Login error:', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+  });
 
 // Logout
 app.post('/api/logout', (req, res) => {
   req.session.destroy(err => {
-    if (err) console.error(err);
-    res.json({ success: true });
+    if (err) {
+      console.error('Session destroy error:', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+    res.clearCookie('sid');
+    return res.json({ ok: true });
   });
 });
 
-// Protected endpoint example
-app.get('/api/profile', requireLogin, async (req, res) => {
-  const userId = req.session.userId;
+// Profile
+app.get('/api/profile', requireAuth, async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT id, username, created_at FROM users WHERE id = ?', [userId]);
-    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
-    res.json({ user: rows[0] });
+    const conn = await pool.getConnection();
+    try {
+      const [rows] = await conn.execute('SELECT id, username, email, role, created_at FROM users WHERE id = ?', [req.session.userId]);
+      if (!rows.length) return res.status(404).json({ error: 'user_not_found' });
+      const u = rows[0];
+      // only safe fields
+      return res.json({ user: { id: u.id, username: u.username, email: u.email, role: u.role } });
+    } finally { conn.release(); }
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    console.error('Profile error:', err);
+    return res.status(500).json({ error: 'server_error' });
   }
 });
 
-// Simple API for gym equipment/offers (so gym.html can fetch server-driven data)
-app.get('/api/gym', (req, res) => {
-  const equipment = [
-    { id: 1, name: 'Treadmill', desc: 'High-end cardio machine, incl. incline', qty: 6 },
-    { id: 2, name: 'Elliptical', desc: 'Low-impact cardio', qty: 4 },
-    { id: 3, name: 'Squat Rack', desc: 'Commercial rack with safety', qty: 3 },
-    { id: 4, name: 'Bench Press', desc: 'Flat + adjustable benches', qty: 4 },
-    { id: 5, name: 'Dumbbell Set', desc: '2.5kg — 40kg pair set', qty: 2 }
-  ];
-
-  const offers = [
-    { id: 'A1', title: 'New Member 20% Off', details: 'Valid first 3 months' },
-    { id: 'A2', title: 'Bring a Friend', details: 'Free guest pass on Saturdays' }
-  ];
-
-  res.json({ equipment, offers });
+// --- Equipment CRUD (role-based) ---
+// Public read
+app.get('/api/equipment', async (req, res) => {
+  try {
+    const conn = await pool.getConnection();
+    try {
+      const [rows] = await conn.execute('SELECT id, name, description, qty FROM equipment ORDER BY id DESC');
+      return res.json(rows);
+    } finally { conn.release(); }
+  } catch (err) {
+    console.error('Get equipment error:', err);
+    return res.status(500).json({ error: 'server_error' });
+  }
 });
 
-// catch-all: serve dashboard if logged in, otherwise redirect to login
-app.get('/dashboard', requireLogin, (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
+// Create (admin only)
+app.post('/api/equipment',
+  requireAuth, requireAdmin,
+  body('name').trim().isLength({ min: 1 }).escape(),
+  body('description').optional().trim().escape(),
+  body('qty').optional().isInt({ min: 0 }),
+  async (req, res) => {
+    if (handleValidationErrors(req, res)) return;
+    const { name, description, qty } = req.body;
+    try {
+      const conn = await pool.getConnection();
+      try {
+        const [r] = await conn.execute('INSERT INTO equipment (name, description, qty) VALUES (?, ?, ?)', [name, description || null, qty || 0]);
+        const id = r.insertId;
+        const [rows] = await conn.execute('SELECT id, name, description, qty FROM equipment WHERE id = ?', [id]);
+        return res.status(201).json(rows[0]);
+      } finally { conn.release(); }
+    } catch (err) {
+      console.error('Create equipment error:', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+  });
+
+// Update (admin only)
+app.put('/api/equipment/:id',
+  requireAuth, requireAdmin,
+  param('id').isInt(),
+  body('name').trim().isLength({ min: 1 }).escape(),
+  body('description').optional().trim().escape(),
+  body('qty').optional().isInt({ min: 0 }),
+  async (req, res) => {
+    if (handleValidationErrors(req, res)) return;
+    const id = parseInt(req.params.id, 10);
+    const { name, description, qty } = req.body;
+    try {
+      const conn = await pool.getConnection();
+      try {
+        const [r] = await conn.execute('UPDATE equipment SET name=?, description=?, qty=? WHERE id=?', [name, description || null, qty || 0, id]);
+        if (r.affectedRows === 0) return res.status(404).json({ error: 'not_found' });
+        const [rows] = await conn.execute('SELECT id, name, description, qty FROM equipment WHERE id = ?', [id]);
+        return res.json(rows[0]);
+      } finally { conn.release(); }
+    } catch (err) {
+      console.error('Update equipment error:', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+  });
+
+// Delete (admin only)
+app.delete('/api/equipment/:id', requireAuth, requireAdmin, param('id').isInt(), async (req, res) => {
+  if (handleValidationErrors(req, res)) return;
+  const id = parseInt(req.params.id, 10);
+  try {
+    const conn = await pool.getConnection();
+    try {
+      const [r] = await conn.execute('DELETE FROM equipment WHERE id = ?', [id]);
+      if (r.affectedRows === 0) return res.status(404).json({ error: 'not_found' });
+      return res.json({ ok: true });
+    } finally { conn.release(); }
+  } catch (err) {
+    console.error('Delete equipment error:', err);
+    return res.status(500).json({ error: 'server_error' });
+  }
 });
 
-// start server
+// --- Contact form storage ---
+app.post('/api/contact',
+  body('name').trim().isLength({ min: 1 }).escape(),
+  body('email').isEmail().normalizeEmail(),
+  body('message').trim().isLength({ min: 1 }).escape(),
+  async (req, res) => {
+    if (handleValidationErrors(req, res)) return;
+    const { name, email, message } = req.body;
+    try {
+      const conn = await pool.getConnection();
+      try {
+        await conn.execute('INSERT INTO messages (name, email, message) VALUES (?, ?, ?)', [name, email, message]);
+        return res.json({ ok: true });
+      } finally { conn.release(); }
+    } catch (err) {
+      console.error('Contact error:', err);
+      return res.status(500).json({ error: 'server_error' });
+    }
+  });
+
+// --- Health ---
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+// --- Serve static files (frontend) ---
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.use((req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+
+
+// --- Start server ---
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });
+
+
+
