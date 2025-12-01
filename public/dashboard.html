@@ -1,22 +1,83 @@
-<script>
-async function loadProfile() {
-  try {
-    const res = await fetch('/api/profile', { credentials: 'include' });
-    if (!res.ok) { window.location = '/index.html'; return; }
-    const data = await res.json();
-    document.getElementById('welcome').textContent = 'Hello, ' + (data.user?.username || 'user');
-  } catch (err) {
-    console.error(err);
-    window.location = '/index.html';
-  }
-}
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard — GymWeb</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-brand">GymWeb</div>
+    <nav class="navbar">
+      <a href="/index.html">Home</a>
+      <a href="/gym.html">Gym</a>
+      <a href="/profile.html" class="active">Profile</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/dashboard.html">Dashboard</a>
+      <span id="user-nav" style="margin-left:18px"></span>
+    </nav>
+  </header>
 
-document.getElementById('logoutBtn').addEventListener('click', async () => {
-  try {
-    await fetch('/api/logout', { method: 'POST', credentials: 'include' });
-  } catch (e) { console.warn(e); }
-  window.location = '/index.html';
-});
+  <main class="page">
+    <div class="auth-card" id="dashboard-wrapper">
+      <h2>Dashboard</h2>
+      <p id="welcome">Loading profile…</p>
 
-loadProfile();
-</script>
+      <section id="admin-panel" style="display:none;margin-top:12px">
+        <h3>Admin Actions</h3>
+        <p>Only visible to admins.</p>
+        <button id="btn-add">Add Equipment</button>
+      </section>
+
+      <div style="margin-top:14px">
+        <button id="logoutBtn" class="btn">Logout</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Dashboard script: must check server session. If unauthenticated -> send to login.
+    (async function() {
+      try {
+        const res = await fetch('/api/profile', { credentials: 'include' });
+        if (!res.ok) {
+          // not authenticated -> redirect to login
+          window.location = '/index.html';
+          return;
+        }
+        const { user } = await res.json();
+        document.getElementById('welcome').textContent = 'Hello, ' + user.username + ' — role: ' + user.role;
+
+        // show admin tools if admin
+        if (user.role === 'ROLE_ADMIN') {
+          document.getElementById('admin-panel').style.display = 'block';
+        }
+
+        // inject user-nav logout
+        const userNav = document.getElementById('user-nav');
+        if (userNav) {
+          userNav.innerHTML = `<span class="nav-user">Hello, ${user.username}</span>
+            <button id="btn-logout-small" class="btn small" style="margin-left:10px">Logout</button>`;
+          document.getElementById('btn-logout-small').addEventListener('click', async () => {
+            await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+            window.location = '/index.html';
+          });
+        }
+
+      } catch (err) {
+        console.error('Dashboard load error', err);
+        window.location = '/index.html';
+      }
+
+      // Logout button on page
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+        window.location = '/index.html';
+      });
+    })();
+  </script>
+</body>
+</html>
+
+

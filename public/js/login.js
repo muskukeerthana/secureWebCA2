@@ -8,18 +8,20 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
     const res = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include', // << important
+      credentials: 'include',
       body: JSON.stringify({ username, password })
     });
 
     const data = await res.json();
     if (res.ok) {
+      // Redirect to separate dashboard page (clear difference)
       window.location = '/dashboard.html';
     } else {
-      document.getElementById('msg').textContent = data.error || 'Login failed';
+      document.getElementById('msg').textContent = data.message || data.error || 'Login failed';
     }
   } catch (err) {
-    document.getElementById('msg').textContent = 'Network error';
     console.error(err);
+    document.getElementById('msg').textContent = 'Network error';
   }
 });
+

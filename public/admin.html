@@ -1,0 +1,205 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:20px;color:#111}
+    h1{font-size:28px;margin:0 0 8px}
+    .row{display:flex;gap:16px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+    .card{background:#fff;padding:12px;border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    table{border-collapse:collapse;width:100%;font-size:14px}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    th{background:#f7f7f7}
+    button{padding:6px 10px;border-radius:6px;border:1px solid #ccc;background:#fafafa;cursor:pointer}
+    .danger{background:#ffecec;border-color:#f5c6c6}
+  </style>
+</head>
+<body>
+  <h1>Admin dashboard</h1>
+  <div class="row" id="summary"></div>
+
+  <h2>Equipment</h2>
+  <div id="equipmentSection" class="card"></div>
+
+  <h2>Users</h2>
+  <div id="usersSection" class="card"></div>
+
+  <h2>Messages</h2>
+  <div id="messagesSection" class="card"></div>
+
+  <script>
+  // helper
+  function el(tag, props={}, ...children){
+    const e = document.createElement(tag);
+    Object.entries(props).forEach(([k,v])=>{ if(k==='class') e.className=v; else if(k==='html') e.innerHTML=v; else e[k]=v; });
+    children.forEach(c=>{ if(typeof c==='string') e.appendChild(document.createTextNode(c)); else if(c) e.appendChild(c); });
+    return e;
+  }
+  function api(path, opts={}) {
+    opts.credentials = 'include';
+    if(!opts.headers) opts.headers={ 'Accept':'application/json' };
+    return fetch(path, opts).then(async r=>{
+      if (!r.ok) {
+        const body = await r.text().catch(()=>null);
+        throw new Error(`${r.status} ${r.statusText} ${body||''}`);
+      }
+      return r.json().catch(()=>null);
+    });
+  }
+
+  async function renderAll(){
+    const summary = document.getElementById('summary');
+    summary.innerHTML = 'Loading…';
+
+    try {
+      // load lists in parallel
+      const [equip, users, msgs, profile] = await Promise.all([
+        api('/api/equipment'),
+        api('/api/admin/users'),
+        api('/api/admin/messages'),
+        api('/api/profile')
+      ]);
+
+      // summary
+      summary.innerHTML = '';
+      summary.appendChild(el('div',{class:'card'}, el('strong',{}, `${equip.length}`), ' equipment'));
+      summary.appendChild(el('div',{class:'card'}, el('strong',{}, `${users.length}`), ' users'));
+      summary.appendChild(el('div',{class:'card'}, el('strong',{}, `${msgs.length}`), ' messages'));
+      summary.appendChild(el('div',{class:'card'}, 'You: ' + (profile && profile.user ? profile.user.username + ' ('+profile.user.role+')' : 'unknown')));
+
+      renderEquipment(equip);
+      renderUsers(users);
+      renderMessages(msgs);
+    } catch (err) {
+      console.error(err);
+      document.body.prepend(el('div',{class:'card',style:'background:#ffecec;color:#900;margin-bottom:12px'}, 'Admin load error: '+err.message));
+    }
+  }
+
+  function renderEquipment(rows){
+    const container = document.getElementById('equipmentSection');
+    container.innerHTML = '';
+    if(!rows || rows.length===0){ container.textContent = 'No equipment'; return; }
+
+    const tbl = el('table');
+    const thead = el('thead');
+    thead.innerHTML = '<tr><th>ID</th><th>Name</th><th>Description</th><th>Qty</th><th>Actions</th></tr>';
+    tbl.appendChild(thead);
+    const tbody = el('tbody');
+    rows.forEach(r=>{
+      const tr = el('tr');
+      tr.innerHTML = `<td>${r.id}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.description||'')}</td><td>${Number(r.qty||0)}</td>`;
+      const actions = el('td');
+      const del = el('button',{class:'danger'}, 'Delete');
+      del.addEventListener('click', async ()=> {
+        if(!confirm('Delete equipment #' + r.id + '?')) return;
+        try {
+          await api('/api/equipment/' + r.id, { method: 'DELETE' });
+          alert('Deleted');
+          renderAll();
+        } catch(e){ alert('Delete failed: '+e.message); }
+      });
+      actions.appendChild(del);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    container.appendChild(tbl);
+  }
+
+  function renderUsers(rows){
+    const container = document.getElementById('usersSection');
+    container.innerHTML = '';
+    if(!rows || rows.length===0){ container.textContent='No users'; return; }
+
+    const tbl = el('table');
+    tbl.innerHTML = '<thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>';
+    const tbody=el('tbody');
+    rows.forEach(u=>{
+      const tr = el('tr');
+      const email = u.email||'';
+      tr.innerHTML = `<td>${u.id}</td><td>${escapeHtml(u.username)}</td><td>${escapeHtml(email)}</td><td>${escapeHtml(u.role)}</td>`;
+      const actions = el('td');
+      // promote/demote
+      const toggle = el('button',{}, u.role==='ROLE_ADMIN' ? 'Demote to User' : 'Promote to Admin');
+      toggle.addEventListener('click', async ()=>{
+        const newRole = u.role==='ROLE_ADMIN' ? 'ROLE_USER' : 'ROLE_ADMIN';
+        if(!confirm(`Set ${u.username} as ${newRole}?`)) return;
+        try {
+          await api('/api/admin/users/' + u.id + '/role', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role: newRole }) });
+          alert('Updated');
+          renderAll();
+        } catch(e){ alert('Update failed: '+e.message); }
+      });
+      const del = el('button',{class:'danger'}, 'Delete user');
+      del.addEventListener('click', async ()=>{
+        if(!confirm('Delete user ' + u.username + '?')) return;
+        try {
+          await api('/api/admin/users/' + u.id, { method:'DELETE' });
+          alert('Deleted');
+          renderAll();
+        } catch(e){ alert('Delete failed: '+e.message); }
+      });
+      actions.appendChild(toggle); actions.appendChild(el('span',{style:'display:inline-block;width:8px'})); actions.appendChild(del);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    container.appendChild(tbl);
+  }
+
+  function renderMessages(rows){
+    const container = document.getElementById('messagesSection');
+    container.innerHTML = '';
+    if(!rows || rows.length===0){ container.textContent='No messages'; return; }
+
+    const tbl = el('table');
+    tbl.innerHTML = '<thead><tr><th>ID</th><th>From</th><th>Email</th><th>Message</th><th>When</th><th>Actions</th></tr></thead>';
+    const tbody = el('tbody');
+    rows.forEach(m=>{
+      const tr = el('tr');
+      tr.innerHTML = `<td>${m.id}</td><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.email||'')}</td><td>${escapeHtml(m.message)}</td><td>${escapeHtml(m.created_at)}</td>`;
+      const actions = el('td');
+      const del = el('button',{class:'danger'}, 'Delete');
+      del.addEventListener('click', async ()=>{
+        if(!confirm('Delete message #' + m.id + '?')) return;
+        try {
+          await api('/api/admin/messages/' + m.id, { method:'DELETE' });
+          alert('Deleted');
+          renderAll();
+        } catch(e){ alert('Delete failed: '+e.message); }
+      });
+      actions.appendChild(del);
+      tr.appendChild(actions);
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    container.appendChild(tbl);
+  }
+
+  // small escape helper
+  function escapeHtml(s){ return (s===null||s===undefined)?'':String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'); }
+
+  // init
+  (async ()=>{
+    // ensure user is authenticated and admin; if not redirect to login
+    try {
+      const p = await api('/api/profile');
+      if (!p || !p.user || p.user.role !== 'ROLE_ADMIN') {
+        // redirect to login if not admin
+        window.location.href = '/index.html'; // or /login page of your app
+        return;
+      }
+    } catch(err) {
+      // not logged in
+      window.location.href = '/index.html';
+      return;
+    }
+    await renderAll();
+  })();
+  </script>
+</body>
+</html>

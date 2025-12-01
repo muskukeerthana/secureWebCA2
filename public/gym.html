@@ -1,45 +1,129 @@
+<section id="equipment-wrap" style="max-width:1100px;margin:16px auto;padding:0 12px;">
+  <div id="equipment-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <h2 style="margin:0;font-size:28px;">All equipment we have</h2>
+    <div><span id="equipment-count" style="color:#666">—</span></div>
+  </div>
+
+  <div id="top-actions" style="margin-bottom:12px;"></div>
+
+  <section id="equipment-list" class="grid" style="min-height:200px;border:0"></section>
+
+  <div id="equipment-debug" style="margin-top:12px;color:#b00;font-family:monospace;white-space:pre-wrap;"></div>
+</section>
 
 <script>
-function escapeHtml(str){
-  return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
-}
+(async function(){
+  const listEl = document.getElementById('equipment-list');
+  const countEl = document.getElementById('equipment-count');
+  const debugEl = document.getElementById('equipment-debug');
+  const topActions = document.getElementById('top-actions');
 
-async function fetchEquipment() {
-  try {
-    const res = await fetch('/api/equipment'); // public GET
-    if (!res.ok) { console.error('Failed to fetch equipment'); return; }
-    const equipment = await res.json();
-    renderEquipment(equipment);
-  } catch (err) {
-    console.error('Error fetching equipment', err);
+  function showLoading(){ listEl.innerHTML = '<div style="padding:12px;color:#666">Loading equipment…</div>'; countEl.textContent = '…'; debugEl.textContent=''; }
+  function showError(msg){ listEl.innerHTML = '<div style="padding:12px;color:#b00">Error loading equipment. See details below.</div>'; countEl.textContent='—'; debugEl.textContent = msg; }
+  function showEmpty(){ listEl.innerHTML = '<div style="padding:12px;color:#666">No equipment found.</div>'; countEl.textContent='0 items'; debugEl.textContent=''; }
+
+  function fallbackList(){
+    // simple sample list so user sees something even if API fails
+    const sample = [
+      { id: 1, name: 'Treadmill', description: 'Cardio machine', qty: 3 },
+      { id: 2, name: 'Dumbbells set', description: 'Various weights', qty: 12 },
+      { id: 3, name: 'Exercise Bike', description: 'Stationary bike', qty: 2 }
+    ];
+    renderRows(sample, false);
+    countEl.textContent = `${sample.length} sample item${sample.length===1?'':'s'} (fallback)`;
   }
-}
 
-function renderEquipment(equipment) {
-  const el = document.getElementById('equipment-list');
-  el.innerHTML = '';
-  equipment.forEach(eq => {
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.innerHTML = `<h3>${escapeHtml(eq.name)}</h3><p>${escapeHtml(eq.description || '')}</p><p><strong>Available:</strong> ${eq.qty ?? 0}</p>`;
-    el.appendChild(card);
-  });
-}
+  function escape(s){
+    if (s===null||s===undefined) return '';
+    return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  }
 
-function renderOffers() {
-  const offers = [
-    { id: 'A1', title: 'New Member 20% Off', details: 'Valid first 3 months' },
-    { id: 'A2', title: 'Bring a Friend', details: 'Free guest pass on Saturdays' }
-  ];
-  const el = document.getElementById('offers');
-  offers.forEach(o => {
-    const div = document.createElement('div');
-    div.className = 'offer-card';
-    div.innerHTML = `<h3>${escapeHtml(o.title)}</h3><p>${escapeHtml(o.details)}</p>`;
-    el.appendChild(div);
-  });
-}
+  function renderRows(rows, isAdmin){
+    listEl.innerHTML = '';
+    rows.forEach(eq=>{
+      const card = document.createElement('article');
+      card.style.borderRadius='8px';
+      card.style.padding='12px';
+      card.style.boxShadow='0 6px 14px rgba(0,0,0,0.04)';
+      card.style.margin='8px 0';
+      card.innerHTML = `
+        <h3 style="margin:0 0 6px 0">${escape(eq.name)}</h3>
+        <p style="margin:0 0 8px 0;color:#444">${escape(eq.description||'')}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Available:</strong> ${Number(eq.qty||0)}</div>
+          <div class="admin-controls"></div>
+        </div>
+      `;
+      if (isAdmin){
+        const controls = card.querySelector('.admin-controls');
+        const edit = document.createElement('button');
+        edit.textContent='Edit'; edit.style.marginRight='6px';
+        const del = document.createElement('button'); del.textContent='Delete';
+        controls.appendChild(edit); controls.appendChild(del);
+        edit.addEventListener('click', ()=>alert('Edit not implemented in fallback'));
+        del.addEventListener('click', ()=>alert('Delete not implemented in fallback'));
+      }
+      listEl.appendChild(card);
+    });
+  }
 
-fetchEquipment();
-renderOffers();
+  showLoading();
+
+  try {
+    // Attempt to fetch equipment
+    const res = await fetch('/api/equipment', { credentials: 'include' });
+
+    // Debug info: write status and return body if non-OK
+    if (!res.ok) {
+      const txt = await res.text().catch(()=>'<no-body>');
+      showError(`HTTP ${res.status} ${res.statusText}\nResponse body:\n${txt}`);
+      // also show fallback list so user sees content
+      fallbackList();
+      return;
+    }
+
+    // parse JSON
+    const data = await res.json().catch(err=>{
+      showError('Failed parsing JSON from /api/equipment: ' + err);
+      fallbackList();
+      return null;
+    });
+    if (!data) return;
+
+    // fetch profile to determine admin (optional)
+    let isAdmin = false;
+    try{
+      const p = await fetch('/api/profile', { credentials: 'include', headers: { 'Accept':'application/json' } });
+      if (p.ok){
+        const j = await p.json().catch(()=>null);
+        if (j && j.user && j.user.role === 'ROLE_ADMIN') isAdmin = true;
+      }
+    }catch(e){ /* ignore */ }
+
+    if (!Array.isArray(data) || data.length === 0){
+      showEmpty();
+      return;
+    }
+
+    // hide debug
+    debugEl.textContent = '';
+    countEl.textContent = `${data.length} item${data.length===1?'':'s'}`;
+    renderRows(data, isAdmin);
+
+    // if admin, show create button
+    topActions.innerHTML = '';
+    if (isAdmin){
+      const add = document.createElement('button');
+      add.textContent = 'Add Equipment';
+      add.addEventListener('click', ()=>alert('Create UI not implemented in this debug view'));
+      topActions.appendChild(add);
+    }
+  } catch (err){
+    // network / runtime error
+    console.error(err);
+    showError('Fetch error: ' + (err && err.message ? err.message : String(err)));
+    fallbackList();
+  }
+
+})();
 </script>

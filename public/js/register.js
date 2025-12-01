@@ -1,4 +1,3 @@
-
 // public/js/register.js
 document.getElementById('registerForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -9,17 +8,26 @@ document.getElementById('registerForm')?.addEventListener('submit', async (e) =>
     const res = await fetch('/api/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'include', // include session cookie
+      credentials: 'include',
       body: JSON.stringify({ username, password })
     });
     const data = await res.json();
     if (res.ok) {
+      // After register, navigate to login page
       window.location = '/index.html';
-    } else {
-      document.getElementById('msg').textContent = data.error || 'Registration failed';
+      return;
     }
+    // Build readable message if validation array present
+    let msg = data.error || 'Registration failed';
+    if (data.details && Array.isArray(data.details) && data.details.length) {
+      msg = data.details.map(d => `${d.param}: ${d.msg}`).join(' — ');
+    } else if (data.message) {
+      msg = data.message;
+    }
+    document.getElementById('msg').textContent = msg;
   } catch (err) {
-    document.getElementById('msg').textContent = 'Network error';
     console.error(err);
+    document.getElementById('msg').textContent = 'Network error';
   }
 });
+

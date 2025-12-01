@@ -1,32 +1,72 @@
-
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8" />
-<title>Home - Gym Website</title>
-<link rel="stylesheet" href="/styles.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gym Web App — Login</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-<nav class="navbar">
-<a href="/index.html">Home</a>
-<a href="/gym.html">Gym</a>
-<a href="/profile.html">Profile</a>
-<a href="/contact.html">Contact</a>
-<a href="/dashboard.html">Dashboard</a>
-</nav>
+  <header class="site-header">
+    <div class="site-brand">GymWeb</div>
+    <nav class="navbar">
+      <a href="/index.html" class="active">Home</a>
+      <a href="/gym.html">Gym</a>
+      <a href="/profile.html">Profile</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/dashboard.html">Dashboard</a>
+      <span id="user-nav" style="margin-left:18px"></span>
+    </nav>
+  </header>
 
+  <main class="page">
+    <section class="hero">
+      <div class="hero-left">
+        <h1 class="hero-title">Welcome to GymWeb</h1>
+        <p class="hero-sub">Find equipment, offers and manage your membership. Secure, simple, and fast.</p>
+      </div>
 
-<main class="container">
-<h1>Welcome to Our Gym</h1>
-<p>Find the latest equipment, membership offers, and schedules.</p>
+      <!-- LOGIN CARD -->
+      <aside id="login-card" class="auth-card" aria-labelledby="login-title">
+        <h2 id="login-title">Login</h2>
 
+        <form id="loginForm" class="form" autocomplete="off">
+          <label class="label">
+            <input id="username" name="username" placeholder="Username" required />
+          </label>
+          <label class="label">
+            <input id="password" name="password" type="password" placeholder="Password" required />
+          </label>
 
-<section class="highlights">
-<a class="card" href="/gym.html">
-<h3>See Equipment & Offers</h3>
-<p>Explore what we have and current promotions.</p>
-</a>
-</section>
-</main>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Login</button>
+          </div>
+
+          <p class="muted">Don't have an account? <a href="/register.html">Register</a></p>
+          <div id="msg" class="error"></div>
+        </form>
+      </aside>
+
+      <!-- DASHBOARD PANEL (hidden until logged in) -->
+      <aside id="dashboard-panel" class="auth-card" style="display:none;">
+        <!-- Populated by init-auth.js -->
+        <p>Loading dashboard…</p>
+        <div id="admin-panel" style="display:none; margin-top:12px">
+          <h3>Admin Tools</h3>
+          <p>Admin controls will appear here if your account is an admin.</p>
+          <button id="btn-admin-add">Add Equipment</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="site-footer">© <span id="year"></span> GymWeb — Secure App Demo</footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+
+  <!-- script order: login -> init-auth -> register -->
+  <script src="/js/login.js" defer></script>
+  <script src="/js/init-auth.js" defer></script>
+  <script src="/js/register.js" defer></script>
 </body>
 </html>
