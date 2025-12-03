@@ -1,25 +1,185 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us - Fitness Pro Gym</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f5;
+        }
+
+        header {
+            background: #0a5c5c;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h2 {
+            margin: 0;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #0a5c5c;
+        }
+
+        .info-section, .form-section {
+            margin-bottom: 30px;
+        }
+
+        .info-item {
+            margin: 10px 0;
+            font-size: 16px;
+        }
+
+        .info-item strong {
+            color: #0a5c5c;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-top: 6px;
+            margin-bottom: 16px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            background: #0a5c5c;
+            color: white;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #087272;
+        }
+
+        .map {
+            margin-top: 25px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- <header>
+    <h2>GymWeb</h2>
+    <nav>
+        <a href="index.html" style="color:white; margin-right:15px;">Home</a>
+        <a href="gym.html" style="color:white; margin-right:15px;">Gym</a>
+        <a href="profile.html" style="color:white; margin-right:15px;">Profile</a>
+        <a href="dashboard.html" style="color:white;">Dashboard</a>
+    </nav>
+</header> -->
+
+<div class="container">
+    <h2>Contact Us</h2>
+
+    <!-- Gym Information -->
+    <div class="info-section">
+        <p class="info-item"><strong>Gym Name:</strong> Fitness Pro Gym</p>
+        <p class="info-item"><strong>Address:</strong> Apartment, Caulfield place, Griffith wood, D9, D09XVK, Ireland</p>
+        <p class="info-item"><strong>Phone:</strong> +353 98765 43210</p>
+        <p class="info-item"><strong>Email:</strong> support@fitnessprogym.com</p>
+        <p class="info-item"><strong>Opening Hours:</strong><br>
+            Monday–Friday: 5am – 10pm<br>
+            Saturday: 6am – 9pm<br>
+            Sunday: 6am – 1pm
+        </p>
+    </div>
+
+    <hr>
+
+    <!-- Contact Form -->
+    <div class="form-section">
+        <h3>Send us a message</h3>
+        <form id="contactForm">
+            <label>Name</label>
+            <input type="text" id="name" required>
+
+            <label>Email</label>
+            <input type="email" id="email" required>
+
+            <label>Message</label>
+            <textarea id="message" rows="5" required></textarea>
+
+            <button type="submit">Send Message</button>
+        </form>
+        <p id="status" style="margin-top:10px; font-weight:bold;"></p>
+    </div>
+
+    <!-- Google Map -->
+    <div class="map">
+    <iframe
+  width="100%"
+  height="300"
+  frameborder="0"
+  style="border:0"
+  allowfullscreen=""
+  loading="lazy"
+  src="https://www.google.com/maps?q=Caulfield%20Place%20Griffith%20Wood%20Dublin%209&output=embed">
+  </iframe>
+
+    </div>
+
+</div>
+
 <script>
-document.getElementById('contactForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const form = new FormData(e.target);
-  const body = Object.fromEntries(form.entries());
-  try {
-    const res = await fetch('/api/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body)
-    });
-    if (res.ok) {
-      document.getElementById('status').textContent = 'Message sent — thank you!';
-      e.target.reset();
-    } else {
-      document.getElementById('status').textContent = 'Failed to send message.';
+document.getElementById('contactForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    const name = document.getElementById('name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const message = document.getElementById('message').value.trim();
+
+    const status = document.getElementById('status');
+    status.innerHTML = "Sending...";
+
+    try {
+        const res = await fetch('/api/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, message })
+        });
+
+        const data = await res.json();
+
+        if (data.ok) {
+            status.innerHTML = "Message sent successfully!";
+            document.getElementById('contactForm').reset();
+        } else {
+            status.innerHTML = "Failed to send message!";
+        }
+    } catch (err) {
+        console.error(err);
+        status.innerHTML = "Error occurred!";
     }
-  } catch (err) {
-    console.error(err);
-    document.getElementById('status').textContent = 'Error sending message.';
-  }
 });
 </script>
+
+</body>
+</html>

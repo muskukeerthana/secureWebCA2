@@ -18,6 +18,8 @@
   </style>
 </head>
 <body>
+  <div id="admin-error" style="background:#ffe8e8;color:#900;padding:10px;border-radius:8px;margin:12px 12px 0;display:none;"></div>
+
   <h1>Admin dashboard</h1>
   <div class="row" id="summary"></div>
 
@@ -32,6 +34,37 @@
 
   <script>
   // helper
+
+(async function () {
+  try {
+    // First check profile
+    const profileRes = await fetch('/api/profile', { credentials: 'include' });
+
+    // If not logged in -> send to login
+    if (profileRes.status === 401) {
+      window.location = '/index.html';
+      return;
+    }
+
+    const profileData = await profileRes.json();
+    const user = profileData.user;
+
+    // If logged in but not admin -> send to normal dashboard
+    if (!user || user.role !== 'ROLE_ADMIN') {
+      window.location = '/dashboard.html';
+      return;
+    }
+
+    // ✅ At this point user is an admin – now you can safely call /api/admin/...
+    // ... your existing admin fetch logic goes here ...
+
+  } catch (err) {
+    console.error('Admin load error', err);
+    document.getElementById('admin-error').textContent =
+      'Admin load error: ' + err.message;
+  }
+})();
+
   function el(tag, props={}, ...children){
     const e = document.createElement(tag);
     Object.entries(props).forEach(([k,v])=>{ if(k==='class') e.className=v; else if(k==='html') e.innerHTML=v; else e[k]=v; });
@@ -200,6 +233,6 @@
     }
     await renderAll();
   })();
-  </script>
+</script>
 </body>
 </html>

@@ -1,83 +1,315 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Dashboard — GymWeb</title>
+  <title>Dashboard — Fitness Pro Gym</title>
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root{
+      --accent:#0a5252;
+      --muted:#6b7b7b;
+      --card-bg:#fff;
+      --page-bg:#f3f7f7;
+    }
+    body{font-family:system-ui, -apple-system, "Segoe UI", Roboto, Arial; margin:0; background:var(--page-bg); color:#0b3b3b;}
+    header.site-header{background:var(--card-bg); border-bottom:1px solid #e6eded; padding:14px 22px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:20;}
+    .site-brand{font-weight:700; color:var(--accent); font-size:18px}
+    .navbar{display:flex; gap:14px; align-items:center}
+    .navbar a{color:#4f6f6f; text-decoration:none; padding:8px 10px; border-radius:6px}
+    .navbar a.active{color:var(--accent); font-weight:600}
+    .page{max-width:1200px;margin:28px auto;padding:0 20px}
+    .grid{display:grid; grid-template-columns: 1fr 360px; gap:22px; align-items:start}
+    .full{grid-column:1/-1}
+    .card{background:var(--card-bg); padding:20px; border-radius:12px; box-shadow:0 6px 18px rgba(10,20,20,0.04)}
+    .stats{display:flex; gap:12px; flex-wrap:wrap}
+    .stat{background:#fbffff; padding:12px; border-radius:10px; min-width:140px; text-align:left}
+    .stat .num{font-size:20px; font-weight:700; color:var(--accent)}
+    h2{margin:0 0 12px; color:var(--accent)}
+    .muted{color:var(--muted)}
+    table{width:100%; border-collapse:collapse; font-size:14px}
+    th,td{padding:8px 10px; border-bottom:1px solid #eef4f4; text-align:left}
+    th{background:#fbfcfc; font-weight:600}
+    button.btn{padding:8px 10px; border-radius:8px; border:0; cursor:pointer; background:var(--accent); color:#fff}
+    button.ghost{background:#fff;color:var(--accent);border:1px solid #e0efef}
+    .row-actions button{margin-right:8px}
+    .small{padding:6px 8px;font-size:13px}
+    .flex{display:flex; gap:12px; align-items:center}
+    @media(max-width:960px){
+      .grid{grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <header class="site-header">
-    <div class="site-brand">GymWeb</div>
+    <div class="site-brand">Fitness Pro Gym</div>
     <nav class="navbar">
       <a href="/index.html">Home</a>
       <a href="/gym.html">Gym</a>
-      <a href="/profile.html" class="active">Profile</a>
       <a href="/contact.html">Contact</a>
-      <a href="/dashboard.html">Dashboard</a>
-      <span id="user-nav" style="margin-left:18px"></span>
+      <a href="/dashboard.html" class="active">Dashboard</a>
+      <span id="user-nav" style="margin-left:12px"></span>
     </nav>
   </header>
 
   <main class="page">
-    <div class="auth-card" id="dashboard-wrapper">
-      <h2>Dashboard</h2>
-      <p id="welcome">Loading profile…</p>
+    <div class="grid">
 
-      <section id="admin-panel" style="display:none;margin-top:12px">
-        <h3>Admin Actions</h3>
-        <p>Only visible to admins.</p>
-        <button id="btn-add">Add Equipment</button>
+      <!-- LEFT: Main area -->
+      <section class="card">
+        <h2>Dashboard</h2>
+        <p id="welcome" class="muted">Loading profile…</p>
+
+        <div style="margin-top:18px" id="statsWrap" class="stats card" aria-hidden="true">
+          <!-- stats populated by JS -->
+        </div>
+
+        <hr style="margin:18px 0">
+
+        <h3>Equipment</h3>
+        <div style="margin:10px 0 18px">
+          <button id="btn-add-equip" class="btn small">Add Equipment</button>
+          <span class="muted" style="margin-left:10px"> — Add new equipment (admin only)</span>
+        </div>
+        <div id="equipmentList" class="card" style="padding:12px"></div>
+
+        <hr style="margin:18px 0">
+
+        <div id="messagesSection" style="margin-top:8px"></div>
+
       </section>
 
-      <div style="margin-top:14px">
-        <button id="logoutBtn" class="btn">Logout</button>
-      </div>
-    </div>
+      <!-- RIGHT: Sidebar -->
+      <aside class="card">
+        <h3>Quick account</h3>
+        <p id="accountInfo" class="muted">Loading…</p>
+
+        <div style="margin-top:12px">
+          <a id="openDash" class="btn ghost" href="/dashboard.html">Open Dashboard</a>
+          <button id="btn-logout" class="btn" style="margin-left:8px">Logout</button>
+        </div>
+
+        <div style="margin-top:18px" id="adminPanel" hidden>
+          <h4 style="margin:0 0 8px">Admin Tools</h4>
+          <p class="muted" style="margin:0 0 10px">Manage equipment, users and messages.</p>
+          <div style="display:flex;gap:8px">
+            <a href="/admin.html" class="btn ghost">Admin Page</a>
+            <button id="btn-refresh" class="btn ghost">Refresh</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- FULL WIDTH: Users table (admin only) -->
+      <section id="usersSection" class="full card" style="display:none; margin-top:18px;">
+        <h3>All Users</h3>
+        <div id="usersTableWrap"></div>
+      </section>
+
+    </div> <!-- grid -->
   </main>
 
+  <footer style="text-align:center;padding:24px;color:var(--muted)">© <span id="year"></span> Fitness Pro Gym</footer>
+
   <script>
-    // Dashboard script: must check server session. If unauthenticated -> send to login.
-    (async function() {
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // small helper for API calls (with cookies)
+    async function api(path, opts = {}) {
+      opts.credentials = 'include';
+      if (!opts.headers) opts.headers = { 'Accept': 'application/json' };
+      const r = await fetch(path, opts);
+      if (!r.ok) {
+        const text = await r.text().catch(()=>null);
+        throw new Error((r.status + ' ' + r.statusText) + (text ? ' - ' + text : ''));
+      }
+      // try parse json
+      const t = await r.text().catch(()=>null);
+      try { return t ? JSON.parse(t) : null; } catch(e) { return t; }
+    }
+
+    // escape helper
+    function esc(s){ if (s===null || s===undefined) return ''; return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // render equipment list
+    function renderEquipment(equipment, isAdmin){
+      const wrap = document.getElementById('equipmentList');
+      if (!equipment || equipment.length===0) { wrap.innerHTML = '<p class="muted">No equipment found.</p>'; return; }
+      const t = document.createElement('table');
+      t.innerHTML = '<thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Qty</th><th>Actions</th></tr></thead>';
+      const tbody = document.createElement('tbody');
+      equipment.forEach(eq=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${eq.id}</td><td>${esc(eq.name)}</td><td>${esc(eq.description||'')}</td><td>${eq.qty||0}</td>`;
+        const actions = document.createElement('td');
+        actions.className='row-actions';
+        if (isAdmin) {
+          const edit = document.createElement('button'); edit.className='btn ghost small'; edit.textContent='Edit';
+          edit.addEventListener('click', ()=> editEquipment(eq));
+          const del = document.createElement('button'); del.className='btn small'; del.textContent='Delete';
+          del.addEventListener('click', ()=> deleteEquipment(eq.id));
+          actions.appendChild(edit); actions.appendChild(del);
+        } else {
+          actions.textContent = '-';
+        }
+        tr.appendChild(actions);
+        tbody.appendChild(tr);
+      });
+      t.appendChild(tbody);
+      wrap.innerHTML = ''; wrap.appendChild(t);
+    }
+
+    async function loadMessages(isAdmin){
+      const section = document.getElementById('messagesSection');
+      if (!isAdmin) { section.innerHTML = ''; return; }
       try {
-        const res = await fetch('/api/profile', { credentials: 'include' });
-        if (!res.ok) {
-          // not authenticated -> redirect to login
-          window.location = '/index.html';
-          return;
+        const rows = await api('/api/admin/messages');
+        if (!rows || rows.length===0) {
+          section.innerHTML = '<h3>Messages</h3><p class="muted">No messages</p>'; return;
         }
-        const { user } = await res.json();
-        document.getElementById('welcome').textContent = 'Hello, ' + user.username + ' — role: ' + user.role;
+        let html = '<h3>Messages</h3><table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Message</th><th>When</th><th>Actions</th></tr></thead><tbody>';
+        rows.forEach(m=>{
+          html += `<tr><td>${m.id}</td><td>${esc(m.name)}</td><td>${esc(m.email||'')}</td><td>${esc(m.message)}</td><td>${esc(m.created_at)}</td><td><button class="btn small" data-id="${m.id}">Delete</button></td></tr>`;
+        });
+        html += '</tbody></table>';
+        section.innerHTML = html;
+        section.querySelectorAll('button[data-id]').forEach(b=>{
+          b.addEventListener('click', async ()=> {
+            if (!confirm('Delete message #' + b.dataset.id + '?')) return;
+            try { await api('/api/admin/messages/' + b.dataset.id, { method:'DELETE' }); alert('Deleted'); refreshAll(); } catch(e){ alert('Delete failed: '+e.message); }
+          });
+        });
+      } catch(err){
+        section.innerHTML = '<p class="muted">Failed to load messages: '+err.message+'</p>';
+      }
+    }
 
-        // show admin tools if admin
-        if (user.role === 'ROLE_ADMIN') {
-          document.getElementById('admin-panel').style.display = 'block';
-        }
+    // load users (admin)
+    async function loadUsers(isAdmin){
+      const wrap = document.getElementById('usersTableWrap');
+      const usersSection = document.getElementById('usersSection');
+      if (!isAdmin) { usersSection.style.display='none'; return; }
+      try {
+        const rows = await api('/api/admin/users');
+        if (!rows || rows.length===0) { wrap.innerHTML = '<p class="muted">No users</p>'; usersSection.style.display='block'; return; }
+        let html = '<table><thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead><tbody>';
+        rows.forEach(u=>{
+          html += `<tr data-id="${u.id}"><td>${u.id}</td><td>${esc(u.username)}</td><td>${esc(u.email||'')}</td><td class="role">${esc(u.role)}</td><td>
+            <button class="btn ghost small promote" data-id="${u.id}">${u.role==='ROLE_ADMIN'?'Demote':'Promote'}</button>
+            <button class="btn small delete-user" data-id="${u.id}">Delete</button>
+          </td></tr>`;
+        });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+        // wire actions
+        wrap.querySelectorAll('.promote').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{
+            const id = btn.dataset.id;
+            const newRole = btn.textContent.includes('Promote') ? 'ROLE_ADMIN' : 'ROLE_USER';
+            if (!confirm(`${btn.textContent} user #${id}?`)) return;
+            try {
+              await api('/api/admin/users/' + id + '/role', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role: newRole }) });
+              alert('Updated'); refreshAll();
+            } catch(e){ alert('Update failed: '+e.message); }
+          });
+        });
+        wrap.querySelectorAll('.delete-user').forEach(btn=>{
+          btn.addEventListener('click', async ()=> {
+            const id = btn.dataset.id;
+            if (!confirm('Delete user #' + id + '?')) return;
+            try { await api('/api/admin/users/' + id, { method:'DELETE' }); alert('Deleted'); refreshAll(); } catch(e){ alert('Delete failed: '+e.message); }
+          });
+        });
+        usersSection.style.display='block';
+      } catch(err){
+        wrap.innerHTML = '<p class="muted">Failed to load users: '+err.message+'</p>';
+        usersSection.style.display='block';
+      }
+    }
 
-        // inject user-nav logout
+    // CRUD helpers
+    async function deleteEquipment(id){
+      if (!confirm('Delete equipment #' + id + '?')) return;
+      try {
+        await api('/api/equipment/' + id, { method: 'DELETE' });
+        alert('Deleted');
+        refreshAll();
+      } catch(e){ alert('Delete failed: '+e.message); }
+    }
+    async function editEquipment(eq){
+      const name = prompt('Name', eq.name);
+      if (name === null) return;
+      const desc = prompt('Description', eq.description || '');
+      const qty = prompt('Quantity', eq.qty || 0);
+      try {
+        await api('/api/equipment/' + eq.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, description:desc, qty: parseInt(qty,10)||0 }) });
+        alert('Updated'); refreshAll();
+      } catch(e){ alert('Update failed: '+e.message); }
+    }
+    async function addEquipment(){
+      const name = prompt('Name');
+      if (!name) return;
+      const desc = prompt('Description','');
+      const qty = parseInt(prompt('Quantity','0'),10) || 0;
+      try {
+        await api('/api/equipment', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name, description: desc, qty }) });
+        alert('Created');
+        refreshAll();
+      } catch(e){ alert('Create failed: '+e.message); }
+    }
+
+    // top-level load + render
+    async function refreshAll(){
+      try {
+        const profile = await api('/api/profile');
+        const user = profile && profile.user ? profile.user : null;
+        if (!user) { window.location='/index.html'; return; }
+        // welcome + account info
+        document.getElementById('welcome').textContent = `Hello, ${user.username} — role: ${user.role}`;
+        document.getElementById('accountInfo').textContent = `${user.username} (${user.role})`;
+
+        // header small nav
         const userNav = document.getElementById('user-nav');
         if (userNav) {
-          userNav.innerHTML = `<span class="nav-user">Hello, ${user.username}</span>
-            <button id="btn-logout-small" class="btn small" style="margin-left:10px">Logout</button>`;
-          document.getElementById('btn-logout-small').addEventListener('click', async () => {
-            await fetch('/api/logout', { method: 'POST', credentials: 'include' });
-            window.location = '/index.html';
-          });
+          userNav.innerHTML = `Hello, ${esc(user.username)} &nbsp; <button id="topLogout" class="btn ghost small">Logout</button>`;
+          document.getElementById('topLogout').addEventListener('click', async ()=>{ await api('/api/logout', { method:'POST' }); window.location='/index.html'; });
         }
 
-      } catch (err) {
-        console.error('Dashboard load error', err);
-        window.location = '/index.html';
-      }
+        const isAdmin = user.role === 'ROLE_ADMIN';
+        // show admin panel if admin
+        document.getElementById('adminPanel').hidden = !isAdmin;
 
-      // Logout button on page
-      document.getElementById('logoutBtn').addEventListener('click', async () => {
-        await fetch('/api/logout', { method: 'POST', credentials: 'include' });
-        window.location = '/index.html';
-      });
-    })();
+        // load equipment + counts + messages + users (if admin)
+        const [equipment, users, messages] = await Promise.all([
+          api('/api/equipment').catch(()=>[]),
+          isAdmin ? api('/api/admin/users').catch(()=>[]) : Promise.resolve([]),
+          isAdmin ? api('/api/admin/messages').catch(()=>[]) : Promise.resolve([])
+        ]);
+
+        // stats
+        const statsWrap = document.getElementById('statsWrap');
+        statsWrap.innerHTML = `
+          <div class="stat"><div class="num">${equipment.length}</div><div class="muted">Equipment</div></div>
+          <div class="stat"><div class="num">${users.length}</div><div class="muted">Users</div></div>
+          <div class="stat"><div class="num">${messages.length}</div><div class="muted">Messages</div></div>
+        `;
+
+        renderEquipment(equipment, isAdmin);
+        await loadMessages(isAdmin);
+        await loadUsers(isAdmin);
+
+      } catch(err){
+        console.error('refreshAll error', err);
+        alert('Failed to load dashboard: '+err.message);
+      }
+    }
+
+    // wire buttons
+    document.getElementById('btn-add-equip').addEventListener('click', addEquipment);
+    document.getElementById('btn-logout').addEventListener('click', async ()=>{ await api('/api/logout', { method:'POST' }); window.location='/index.html'; });
+    document.getElementById('btn-refresh').addEventListener('click', refreshAll);
+
+    // initial load
+    (async ()=>{ try { await refreshAll(); } catch(e){ console.error(e); } })();
   </script>
 </body>
 </html>
-
-

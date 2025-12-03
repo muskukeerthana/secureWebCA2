@@ -3,70 +3,236 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Gym Web App — Login</title>
+  <title>Fitness Pro Gym — Home</title>
   <link rel="stylesheet" href="/styles.css" />
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto;
+      margin: 0;
+      background: #f3f7f7;
+      color: #083f3f;
+    }
+
+    /* HEADER */
+    header.site-header {
+      background: white;
+      border-bottom: 1px solid #e2eded;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .site-brand {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0a5252;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .small-link {
+      text-decoration: none;
+      color: #0a5252;
+      font-weight: 500;
+    }
+    .logout-btn {
+      background: #fff;
+      border: 1px solid #c9dcdc;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    /* MAIN GRID LAYOUT */
+    .main-grid {
+      max-width: 1200px;
+      margin: 40px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      gap: 30px;
+      align-items: start;
+    }
+
+    /* QUOTE BOX */
+    .quote-box {
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+    }
+    .quote-text {
+      font-size: 1.8rem;
+      font-weight: 600;
+      margin: 0 0 12px;
+      color: #0a5555;
+    }
+    .quote-by {
+      margin: 0;
+      color: #577575;
+      font-size: 1rem;
+    }
+
+    /* DASHBOARD CARD */
+    .dashboard-card {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+    }
+    .dashboard-card h2 {
+      margin: 0 0 10px;
+      color: #0a5252;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 16px;
+      background: #0a5252;
+      color: #fff;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    footer.site-footer {
+      text-align: center;
+      padding: 20px;
+      color: #647777;
+      margin-top: 30px;
+    }
+
+    /* MOBILE FIX */
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
+
 <body>
+
+  <!-- HEADER -->
   <header class="site-header">
-    <div class="site-brand">GymWeb</div>
-    <nav class="navbar">
-      <a href="/index.html" class="active">Home</a>
-      <a href="/gym.html">Gym</a>
-      <a href="/profile.html">Profile</a>
-      <a href="/contact.html">Contact</a>
-      <a href="/dashboard.html">Dashboard</a>
-      <span id="user-nav" style="margin-left:18px"></span>
-    </nav>
+    <div class="site-brand">Fitness Pro Gym</div>
+
+    <div class="header-right" id="headerRight">
+      <!-- JS will fill this area -->
+      <a class="small-link" href="/index.html">Login</a>
+      <a class="small-link" href="/register.html">Register</a>
+    </div>
   </header>
 
-  <main class="page">
-    <section class="hero">
-      <div class="hero-left">
-        <h1 class="hero-title">Welcome to GymWeb</h1>
-        <p class="hero-sub">Find equipment, offers and manage your membership. Secure, simple, and fast.</p>
-      </div>
+  <!-- PAGE BODY -->
+  <main class="main-grid">
 
-      <!-- LOGIN CARD -->
-      <aside id="login-card" class="auth-card" aria-labelledby="login-title">
-        <h2 id="login-title">Login</h2>
-
-        <form id="loginForm" class="form" autocomplete="off">
-          <label class="label">
-            <input id="username" name="username" placeholder="Username" required />
-          </label>
-          <label class="label">
-            <input id="password" name="password" type="password" placeholder="Password" required />
-          </label>
-
-          <div class="form-actions">
-            <button type="submit" class="btn primary">Login</button>
-          </div>
-
-          <p class="muted">Don't have an account? <a href="/register.html">Register</a></p>
-          <div id="msg" class="error"></div>
-        </form>
-      </aside>
-
-      <!-- DASHBOARD PANEL (hidden until logged in) -->
-      <aside id="dashboard-panel" class="auth-card" style="display:none;">
-        <!-- Populated by init-auth.js -->
-        <p>Loading dashboard…</p>
-        <div id="admin-panel" style="display:none; margin-top:12px">
-          <h3>Admin Tools</h3>
-          <p>Admin controls will appear here if your account is an admin.</p>
-          <button id="btn-admin-add">Add Equipment</button>
-        </div>
-      </aside>
+    <!-- LEFT: QUOTE -->
+    <section class="quote-box">
+      <p class="quote-text">“Your body can stand almost anything. It’s your mind that you have to convince.”</p>
+      <p class="quote-by">— Unknown</p>
     </section>
+
+    <!-- RIGHT: DASHBOARD CARD -->
+    <aside id="dashboard-panel" class="dashboard-card" style="display:none;">
+      <h2>Dashboard</h2>
+      <p>Quick actions and links for your account.</p>
+      <a href="/dashboard.html" class="btn">Open Dashboard</a>
+
+      <button id="btn-logout" class="logout-btn" style="margin-left:10px;">Logout</button>
+    </aside>
+
+    <!-- LOGIN CARD (hidden when logged in) -->
+    <aside id="login-card" class="dashboard-card">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <input placeholder="Username" id="username" required style="margin-bottom:10px; width:100%; padding:10px;">
+        <input placeholder="Password" id="password" type="password" required style="margin-bottom:10px; width:100%; padding:10px;">
+        <button class="btn" type="submit">Login</button>
+      </form>
+      <p style="margin-top:10px;">No account? <a href="/register.html">Register</a></p>
+      <div id="msg" style="margin-top:10px; color:#b33;"></div>
+    </aside>
+
   </main>
 
-  <footer class="site-footer">© <span id="year"></span> GymWeb — Secure App Demo</footer>
+  <footer class="site-footer">© <span id="year"></span> Fitness Pro Gym</footer>
 
-  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
 
-  <!-- script order: login -> init-auth -> register -->
-  <script src="/js/login.js" defer></script>
-  <script src="/js/init-auth.js" defer></script>
-  <script src="/js/register.js" defer></script>
+    async function apiJSON(url, opts = {}) {
+      opts.credentials = "include";
+      opts.headers = { "Accept": "application/json", ...(opts.headers || {}) };
+      const r = await fetch(url, opts);
+      return r.json().catch(() => null);
+    }
+
+    /* UI STATES */
+    function showLoggedOut() {
+      document.getElementById("login-card").style.display = "";
+      document.getElementById("dashboard-panel").style.display = "none";
+
+      const h = document.getElementById("headerRight");
+      h.innerHTML = `
+        <a class="small-link" href="/index.html">Login</a>
+        <a class="small-link" href="/register.html">Register</a>
+      `;
+    }
+
+    function showLoggedIn(user) {
+      document.getElementById("login-card").style.display = "none";
+      document.getElementById("dashboard-panel").style.display = "";
+
+      const h = document.getElementById("headerRight");
+      h.innerHTML = `
+        <span class="small-link">Welcome, ${user.username}</span>
+        <a class="small-link" href="/dashboard.html">Dashboard</a>
+        <button class="logout-btn" id="logoutTop">Logout</button>
+      `;
+
+      document.getElementById("logoutTop").onclick = logout;
+      document.getElementById("btn-logout").onclick = logout;
+    }
+
+    async function logout() {
+      await apiJSON("/api/logout", { method: "POST" });
+      showLoggedOut();
+    }
+
+    async function initAuth() {
+      const profile = await apiJSON("/api/profile");
+      if (profile?.user) showLoggedIn(profile.user);
+      else showLoggedOut();
+    }
+
+    document.getElementById("loginForm").onsubmit = async e => {
+      e.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+
+      const r = await fetch("/api/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!r.ok) {
+        document.getElementById("msg").textContent = "Invalid login";
+        return;
+      }
+
+      initAuth();
+    };
+
+    initAuth();
+  </script>
+
 </body>
 </html>
+
