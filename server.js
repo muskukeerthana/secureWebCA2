@@ -9,6 +9,9 @@ const rateLimit = require('express-rate-limit');
 const cors = require('cors');
 const { body, param, validationResult } = require('express-validator');
 const path = require('path');
+const cookieParser = require('cookie-parser');
+const csrf = require('csurf');
+
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -67,7 +70,7 @@ function requireAdmin(req, res, next) {
 // We'll initialize DB, session store, and start server inside async init()
 async function init() {
 
-  // ---------- Admin management endpoints (add inside init()) ----------
+  
 
 // Get all users (admin only)
 app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
@@ -82,6 +85,16 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
     return res.status(500).json({ error: 'server_error' });
   }
 });
+
+
+const csrfProtection = csrf({
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: false
+  }
+});
+
 
 // Change user role (promote/demote) (admin only)
 app.put('/api/admin/users/:id/role', requireAuth, requireAdmin, async (req, res) => {
@@ -174,36 +187,39 @@ app.delete('/api/admin/messages/:id', requireAuth, requireAdmin, async (req, res
     process.exit(1);
   }
 
-  // Create session store AFTER DB is reachable
   const sessionStore = new MySQLStore({
-    host: poolConfig.host,
-    port: poolConfig.port,
-    user: poolConfig.user,
-    password: poolConfig.password,
-    database: poolConfig.database,
-    clearExpired: true,
-    checkExpirationInterval: 900000,
-    expiration: 86400000
-  });
+  host: poolConfig.host,
+  port: poolConfig.port,
+  user: poolConfig.user,
+  password: poolConfig.password,
+  database: poolConfig.database,
+  clearExpired: true,
+  checkExpirationInterval: 900000,
+  expiration: 86400000
+});
+
+app.use(session({
+  name: 'sid',
+  secret: process.env.SESSION_SECRET || 'dev_secret_123',
+  store: sessionStore,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: false,
+    sameSite: 'lax',
+    maxAge: 1000 * 60 * 60 * 2
+  }
+}));
+
+
+
+
 
   // Trust proxy for some local setups (fine to keep enabled)
   app.set('trust proxy', 1);
 
-  // Attach session middleware (cookie.secure must be false for http://localhost)
-  app.use(session({
-    name: 'sid',
-    secret: process.env.SESSION_SECRET || 'dev_secret_123',
-    store: sessionStore,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      maxAge: 1000 * 60 * 60 * 2 // 2 hours
-    }
-  }));
-
+  
   // ---- Routes ----
 
   // Register
@@ -319,7 +335,7 @@ app.delete('/api/admin/messages/:id', requireAuth, requireAdmin, async (req, res
   });
 
   app.post('/api/equipment',
-    requireAuth, requireAdmin,
+    requireAuth, requireAdmin, csrfProtection,
     body('name').trim().isLength({ min: 1 }).escape(),
     body('description').optional().trim().escape(),
     body('qty').optional().isInt({ min: 0 }),
@@ -400,6 +416,11 @@ app.delete('/api/admin/messages/:id', requireAuth, requireAdmin, async (req, res
       }
     });
 
+    app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+
   // Health
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -416,6 +437,7 @@ app.delete('/api/admin/messages/:id', requireAuth, requireAdmin, async (req, res
     console.log(`Server listening on http://localhost:${PORT}`);
   });
 }
+
 
 // launch
 init().catch(err => {

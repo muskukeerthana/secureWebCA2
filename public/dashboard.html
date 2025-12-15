@@ -19,7 +19,8 @@
     .navbar a{color:#4f6f6f; text-decoration:none; padding:8px 10px; border-radius:6px}
     .navbar a.active{color:var(--accent); font-weight:600}
     .page{max-width:1200px;margin:28px auto;padding:0 20px}
-    .grid{display:grid; grid-template-columns: 1fr 360px; gap:22px; align-items:start}
+    /* changed: make page full-width single column so removing sidebar does not leave empty space */
+    .grid{display:grid; grid-template-columns: 1fr; gap:22px; align-items:start}
     .full{grid-column:1/-1}
     .card{background:var(--card-bg); padding:20px; border-radius:12px; box-shadow:0 6px 18px rgba(10,20,20,0.04)}
     .stats{display:flex; gap:12px; flex-wrap:wrap}
@@ -55,7 +56,7 @@
   <main class="page">
     <div class="grid">
 
-      <!-- LEFT: Main area -->
+      <!-- MAIN: Dashboard content (now full width) -->
       <section class="card">
         <h2>Dashboard</h2>
         <p id="welcome" class="muted">Loading profile…</p>
@@ -76,28 +77,7 @@
         <hr style="margin:18px 0">
 
         <div id="messagesSection" style="margin-top:8px"></div>
-
       </section>
-
-      <!-- RIGHT: Sidebar -->
-      <aside class="card">
-        <h3>Quick account</h3>
-        <p id="accountInfo" class="muted">Loading…</p>
-
-        <div style="margin-top:12px">
-          <a id="openDash" class="btn ghost" href="/dashboard.html">Open Dashboard</a>
-          <button id="btn-logout" class="btn" style="margin-left:8px">Logout</button>
-        </div>
-
-        <div style="margin-top:18px" id="adminPanel" hidden>
-          <h4 style="margin:0 0 8px">Admin Tools</h4>
-          <p class="muted" style="margin:0 0 10px">Manage equipment, users and messages.</p>
-          <div style="display:flex;gap:8px">
-            <a href="/admin.html" class="btn ghost">Admin Page</a>
-            <button id="btn-refresh" class="btn ghost">Refresh</button>
-          </div>
-        </div>
-      </aside>
 
       <!-- FULL WIDTH: Users table (admin only) -->
       <section id="usersSection" class="full card" style="display:none; margin-top:18px;">
@@ -133,6 +113,7 @@
     // render equipment list
     function renderEquipment(equipment, isAdmin){
       const wrap = document.getElementById('equipmentList');
+      if (!wrap) return;
       if (!equipment || equipment.length===0) { wrap.innerHTML = '<p class="muted">No equipment found.</p>'; return; }
       const t = document.createElement('table');
       t.innerHTML = '<thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Qty</th><th>Actions</th></tr></thead>';
@@ -160,6 +141,7 @@
 
     async function loadMessages(isAdmin){
       const section = document.getElementById('messagesSection');
+      if (!section) return;
       if (!isAdmin) { section.innerHTML = ''; return; }
       try {
         const rows = await api('/api/admin/messages');
@@ -187,6 +169,7 @@
     async function loadUsers(isAdmin){
       const wrap = document.getElementById('usersTableWrap');
       const usersSection = document.getElementById('usersSection');
+      if (!usersSection) return;
       if (!isAdmin) { usersSection.style.display='none'; return; }
       try {
         const rows = await api('/api/admin/users');
@@ -263,20 +246,22 @@
         const profile = await api('/api/profile');
         const user = profile && profile.user ? profile.user : null;
         if (!user) { window.location='/index.html'; return; }
-        // welcome + account info
-        document.getElementById('welcome').textContent = `Hello, ${user.username} — role: ${user.role}`;
-        document.getElementById('accountInfo').textContent = `${user.username} (${user.role})`;
+
+        // welcome + account info (guarded)
+        const welcomeEl = document.getElementById('welcome');
+        if (welcomeEl) welcomeEl.textContent = `Hello, ${user.username} — role: ${user.role}`;
 
         // header small nav
         const userNav = document.getElementById('user-nav');
         if (userNav) {
           userNav.innerHTML = `Hello, ${esc(user.username)} &nbsp; <button id="topLogout" class="btn ghost small">Logout</button>`;
-          document.getElementById('topLogout').addEventListener('click', async ()=>{ await api('/api/logout', { method:'POST' }); window.location='/index.html'; });
+          const topLogout = document.getElementById('topLogout');
+          if (topLogout) {
+            topLogout.addEventListener('click', async ()=>{ await api('/api/logout', { method:'POST' }); window.location='/index.html'; });
+          }
         }
 
         const isAdmin = user.role === 'ROLE_ADMIN';
-        // show admin panel if admin
-        document.getElementById('adminPanel').hidden = !isAdmin;
 
         // load equipment + counts + messages + users (if admin)
         const [equipment, users, messages] = await Promise.all([
@@ -285,13 +270,15 @@
           isAdmin ? api('/api/admin/messages').catch(()=>[]) : Promise.resolve([])
         ]);
 
-        // stats
+        // stats (guarded)
         const statsWrap = document.getElementById('statsWrap');
-        statsWrap.innerHTML = `
-          <div class="stat"><div class="num">${equipment.length}</div><div class="muted">Equipment</div></div>
-          <div class="stat"><div class="num">${users.length}</div><div class="muted">Users</div></div>
-          <div class="stat"><div class="num">${messages.length}</div><div class="muted">Messages</div></div>
-        `;
+        if (statsWrap) {
+          statsWrap.innerHTML = `
+            <div class="stat"><div class="num">${equipment.length}</div><div class="muted">Equipment</div></div>
+            <div class="stat"><div class="num">${users.length}</div><div class="muted">Users</div></div>
+            <div class="stat"><div class="num">${messages.length}</div><div class="muted">Messages</div></div>
+          `;
+        }
 
         renderEquipment(equipment, isAdmin);
         await loadMessages(isAdmin);
@@ -303,13 +290,14 @@
       }
     }
 
-    // wire buttons
-    document.getElementById('btn-add-equip').addEventListener('click', addEquipment);
-    document.getElementById('btn-logout').addEventListener('click', async ()=>{ await api('/api/logout', { method:'POST' }); window.location='/index.html'; });
-    document.getElementById('btn-refresh').addEventListener('click', refreshAll);
+    // wire add-equipment button (guarded)
+    const btnAddEquip = document.getElementById('btn-add-equip');
+    if (btnAddEquip) btnAddEquip.addEventListener('click', addEquipment);
 
     // initial load
     (async ()=>{ try { await refreshAll(); } catch(e){ console.error(e); } })();
   </script>
 </body>
 </html>
+
+

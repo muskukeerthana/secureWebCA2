@@ -1,6 +1,6 @@
 
 // public/js/prevent-redirect.js
-// Dev helper: temporarily prevent automatic redirect to dashboard.
+// prevent automatic redirect to dashboard.
 // This leaves session intact but blocks immediate redirect for a short time.
 (function preventAutoRedirect() {
 const realAssign = window.location.assign;

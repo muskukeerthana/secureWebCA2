@@ -46,7 +46,7 @@ UPDATE users SET role='ROLE_ADMIN' WHERE username='yourusername';
 
 ALTER TABLE users ADD COLUMN email VARCHAR(255);
 
--- remove email from select
+-- SELECT * FROM users WHERE id = ?;
 SELECT id, username, role, created_at FROM users WHERE id = ?
 
 
@@ -84,7 +84,31 @@ SELECT * FROM equipment LIMIT 50;
 
 USE my_webapp;
 
-UPDATE users SET role='ROLE_ADMIN' WHERE username='keerthana';
+SHOW COLUMNS FROM users;
+
+ALTER TABLE users
+  ADD COLUMN updated_at TIMESTAMP NULL DEFAULT NULL;
+
+-- UPDATE users SET role='ROLE_ADMIN' WHERE username='keerthana';
+
+UPDATE users
+SET role = 'ROLE_ADMIN', updated_at = NOW()
+WHERE username = 'keerthanamusku';
+
+
+if (req.session.role !== 'ROLE_ADMIN') return res.status(403);
+
 
 USE my_webapp;
 SELECT id, username, role FROM users ORDER BY id;
+
+
+USE my_webapp;
+SELECT id, username, email, role, created_at FROM users;
+
+
+
+
+
+
+
